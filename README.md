@@ -24,17 +24,30 @@ CONNS  SSH PEER         LOCATION
 
 ## Install
 
+The packages are on the [releases page](https://github.com/zectorpt/geowho/releases),
+for x86-64. On other architectures, build from source.
+
 ### RHEL, AlmaLinux, Rocky Linux 8, 9 and 10, Fedora
 
-With the package:
-
 ```sh
-sudo dnf install ./geowho-0.2.1-1.el8.x86_64.rpm
+sudo dnf install https://github.com/zectorpt/geowho/releases/download/v0.2.1/geowho-0.2.1-1.el8.x86_64.rpm
 ```
 
-To build the packages yourself (on Fedora, skip the first line and
-`--enablerepo=crb`; on version 8, that repository is called `powertools`,
-and on RHEL itself it is CodeReady Linux Builder):
+The same package works on all of them.
+
+### Ubuntu 24.04 or later, Debian 13 or later
+
+```sh
+curl -LO https://github.com/zectorpt/geowho/releases/download/v0.2.1/geowho_0.2.1-1_amd64.deb
+sudo apt install ./geowho_0.2.1-1_amd64.deb
+```
+
+On older releases, build the package as shown below.
+
+### Build the packages yourself
+
+RPM (on Fedora, skip the first line and `--enablerepo=crb`; on version 8, that
+repository is called `powertools`, and on RHEL itself it is CodeReady Linux Builder):
 
 ```sh
 sudo dnf install epel-release     # RHEL: see https://docs.fedoraproject.org/en-US/epel/
@@ -44,16 +57,7 @@ make rpm                          # result in rpmbuild/RPMS/
 
 EPEL and CRB are only needed to build, not to install.
 
-### Ubuntu and Debian
-
-With the package from the [releases page](https://github.com/zectorpt/geowho/releases)
-(built on Ubuntu 24.04):
-
-```sh
-sudo apt install ./geowho_0.2.1-1_amd64.deb
-```
-
-To build it yourself, on the release where you will install it:
+Ubuntu and Debian, on the release where you will install it:
 
 ```sh
 sudo apt install build-essential debhelper pkgconf libcurl4-openssl-dev nlohmann-json3-dev libmaxminddb-dev libsystemd-dev python3
