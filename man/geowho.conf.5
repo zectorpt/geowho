@@ -1,0 +1,239 @@
+.\" SPDX-License-Identifier: MIT
+.\" Copyright (c) 2026 Jos\['e] Medeiros de Almeida <josemedeirosdealmeida@gmail.com>
+.\" https://github.com/zectorpt/geowho
+.TH GEOWHO.CONF 5 2026-12-22 "geowho 0.2.1" "File Formats"
+.SH NAME
+geowho.conf \- configuration and geolocation providers for geowho
+.SH SYNOPSIS
+.nf
+.I /etc/geowho/geowho.conf
+.I /etc/geowho/providers.d/*.conf
+.I \(ti/.config/geowho/geowho.conf
+.I \(ti/.config/geowho/providers.d/*.conf
+.fi
+.SH DESCRIPTION
+The files are read in the order above, those in
+.I providers.d
+sorted by name.
+All use the same syntax, and later values replace earlier ones.
+.PP
+A file has sections of
+.IR "key" " = " "value"
+lines.
+Empty lines, and lines starting with
+.B #
+or
+.BR ; ,
+are ignored.
+Comments are not allowed after a value.
+.SH "[geowho] SECTION"
+.TP
+.B database
+Comma-separated MaxMind DB
+.RI ( .mmdb )
+files for the built-in provider
+.BR local .
+When this is set and
+.B provider
+is not, only these files are used and no address leaves the machine.
+.TP
+.B provider
+Comma-separated providers, tried in order until one answers.
+Default:
+.B local
+if
+.B database
+is set,
+.B ipwhois
+otherwise.
+.TP
+.B ssh_ports
+Comma-separated local ports of the SSH server.
+Default: 22.
+.TP
+.B timeout
+Seconds allowed for each request.
+Default: 5.
+.TP
+.B cache_ttl
+Seconds for which a location is reused.
+Default: 86400 (one day); 0 disables the cache.
+.SH "[provider NAME] SECTION"
+Defines a provider, or changes individual keys of one already defined,
+including the built-in ones.
+Defining a provider does not select it: add it to
+.B provider
+or use
+.BR "geowho \-\-provider" .
+.PP
+A provider is either a web service that answers a GET request with JSON, or a
+set of files.
+.TP
+.B url
+Address of the request.
+.B {ip}
+is replaced by the address to locate and
+.B {key}
+by the API key, URL-encoded.
+Redirects are not followed.
+.TP
+.B database
+Comma-separated MaxMind DB files, instead of
+.BR url .
+For each value, the first file that has it is used.
+Without any of the keys below, those of
+.B local
+apply.
+.BR mmdblookup (1)
+shows what a file contains.
+.TP
+.B header
+Additional request header.
+.B {key}
+and
+.B {ip}
+are replaced.
+May be repeated.
+.TP
+.BR key_env ", " key_file ", " key
+Where the API key comes from: an environment variable, the first line of a
+file, or the value itself.
+They are tried in this order.
+A file containing a key should not be readable by other users.
+.TP
+.BR country ", " region ", " city ", " isp ", " asn
+Location of each value in the response or in the file, as names separated by
+dots.
+Array elements are selected by number, starting from 0:
+.BR data.0.city .
+Alternatives are separated by
+.BR | ,
+and the first with a value is used:
+.BR "city.names.en | city" .
+At least one key is required.
+.TP
+.B success
+.IR path = value .
+The response is an error unless the element at
+.I path
+has this value.
+.SH BUILT-IN PROVIDERS
+.TP
+.B local
+The files in
+.BR database .
+Understands the layout of GeoLite2 and GeoIP2, DB\-IP, and IPinfo databases.
+.TP
+.B ipwhois
+ipwho.is.
+HTTPS, no key, 1000 requests per day, commercial use allowed.
+.TP
+.B ip\-api
+ip\-api.com.
+No key, 45 requests per minute, non-commercial use only.
+Requests are
+.B not encrypted
+in the free service.
+.TP
+.B ipinfo\-lite
+ipinfo.io.
+HTTPS, needs a free token in
+.BR IPINFO_TOKEN .
+Country and AS only.
+.PP
+Conditions are those published in December 2026 and may change.
+.SH OBTAINING A DATABASE
+.TP
+GeoLite2
+City and ASN files from MaxMind, kept up to date by
+.BR geoipupdate (1).
+Needs a free account.
+.TP
+DB\-IP Lite
+City and ASN files, updated monthly, from
+.UR https://db\-ip.com/db/lite.php
+DB\-IP
+.UE .
+.TP
+IPinfo Lite
+One file with country and AS, but no city, from
+.UR https://ipinfo.io/lite
+IPinfo
+.UE .
+Needs a free token.
+.PP
+Each has its own licence, which may require attribution.
+Addresses change hands: a database that is not updated becomes wrong.
+.B "geowho \-v"
+shows the date of each file.
+.SH EXAMPLES
+To use only local files:
+.PP
+.in +4n
+.EX
+[geowho]
+database = /usr/share/GeoIP/GeoLite2\-City.mmdb, /usr/share/GeoIP/GeoLite2\-ASN.mmdb
+.EE
+.in
+.PP
+To ask a web service only for what those files do not have, add:
+.PP
+.in +4n
+.EX
+provider = local, ipwhois
+.EE
+.in
+.PP
+For an API that answers
+.PP
+.in +4n
+.EX
+{"status": "ok",
+ "data": [{"country": {"iso": "PT"}, "town": "Oeiras"}],
+ "as": {"number": 64500, "name": "Example ISP"}}
+.EE
+.in
+.PP
+create
+.IR \(ti/.config/geowho/providers.d/myapi.conf :
+.PP
+.in +4n
+.EX
+[provider myapi]
+url      = https://api.example.com/v1/{ip}
+header   = X\-Api\-Key: {key}
+key_file = \(ti/.config/geowho/myapi.key
+success  = status=ok
+country  = data.0.country.iso
+city     = data.0.town
+isp      = as.name
+asn      = as.number
+.EE
+.in
+.PP
+and select it, keeping another as a fallback, in
+.IR \(ti/.config/geowho/geowho.conf :
+.PP
+.in +4n
+.EX
+[geowho]
+provider  = myapi, ipwhois
+ssh_ports = 22, 2222
+.EE
+.in
+.SH REPORTING BUGS
+Open an issue at
+.I https://github.com/zectorpt/geowho/issues
+or write to
+.IR josemedeirosdealmeida@gmail.com .
+Hide the addresses of your users before posting any output.
+.SH AUTHOR
+Jos\['e] Medeiros de Almeida <josemedeirosdealmeida@gmail.com>
+.PP
+Source code:
+.I https://github.com/zectorpt/geowho
+.SH COPYRIGHT
+Copyright \(co 2026 Jos\['e] Medeiros de Almeida.
+License MIT.
+.SH SEE ALSO
+.BR geowho (1)

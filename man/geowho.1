@@ -1,0 +1,217 @@
+.\" SPDX-License-Identifier: MIT
+.\" Copyright (c) 2026 Jos\['e] Medeiros de Almeida <josemedeirosdealmeida@gmail.com>
+.\" https://github.com/zectorpt/geowho
+.TH GEOWHO 1 2026-12-22 "geowho 0.2.1" "User Commands"
+.SH NAME
+geowho \- show who is logged on and where they are connecting from
+.SH SYNOPSIS
+.B geowho
+.RI [ OPTION ]...
+.RI [ IP ]...
+.SH DESCRIPTION
+.B geowho
+lists the current login sessions, like
+.BR who (1),
+and the established SSH connections, adding the approximate location, ISP and
+autonomous system of each remote address.
+.PP
+The two lists are independent.
+Sessions come from
+.BR utmp (5),
+like those of
+.BR who (1),
+or from
+.BR systemd\-logind (8)
+on systems that no longer have it.
+SSH connections are read from the kernel
+.RI ( /proc/net/tcp
+and
+.IR /proc/net/tcp6 ),
+so they also include connections that never registered a session, such as
+.BR sftp (1),
+port forwarding, or logins not yet authenticated.
+An address in the second list that is missing from the first is not
+necessarily suspicious, but may deserve a look.
+.PP
+With one or more
+.I IP
+arguments, only those addresses are located.
+.SH OPTIONS
+.TP
+.BR \-s ", " \-\-sessions
+Show login sessions only.
+.TP
+.BR \-S ", " \-\-ssh
+Show established SSH connections only.
+.TP
+.BR \-d ", " \-\-database =\fIFILES\fR
+Locate addresses with these comma-separated MaxMind DB
+.RI ( .mmdb )
+files and nothing else, so that no address leaves the machine.
+Files that complement each other, such as a city and an ASN database, can be
+combined.
+To make this permanent, see
+.B database
+in
+.BR geowho.conf (5).
+.TP
+.BR \-p ", " \-\-provider =\fILIST\fR
+Comma-separated geolocation providers, tried in order until one answers.
+.TP
+.BR \-P ", " \-\-port =\fILIST\fR
+Comma-separated local ports on which the SSH server listens.
+The default is 22.
+.TP
+.BR \-n ", " \-\-no\-lookup
+Do not contact any provider.
+.TP
+.BR \-j ", " \-\-json
+Write the result as JSON.
+.TP
+.BR \-f ", " \-\-file =\fIFILE\fR
+Read sessions from the given
+.BR utmp (5)
+file.
+.TP
+.BR \-c ", " \-\-config =\fIFILE\fR
+Read an additional configuration file, after all the others.
+.TP
+.BR \-t ", " \-\-timeout =\fISECONDS\fR
+Time limit for each request.
+The default is 5.
+.TP
+.B \-\-no\-cache
+Neither read nor write the cache.
+.TP
+.BR \-l ", " \-\-list\-providers
+List the known providers and where each is defined.
+Selected ones are marked with an asterisk.
+.TP
+.BR \-v ", " \-\-verbose
+Show requests, raw responses, and the type and date of local databases on
+standard error.
+Useful when writing a provider definition.
+API keys are not shown.
+.TP
+.BR \-h ", " \-\-help
+Display help and exit.
+.TP
+.BR \-V ", " \-\-version
+Display version information and exit.
+.SH OUTPUT
+The LOCATION column is one of:
+.TP
+.I "country, region, city \- ISP (AS)"
+As reported by the provider.
+.TP
+.B local
+The session is not remote.
+.TP
+.B private
+The address is not globally routable and was not looked up.
+.TP
+.B \-
+Not looked up because of
+.BR \-\-no\-lookup .
+.TP
+.B ?
+The location could not be determined.
+.SH EXIT STATUS
+.TP
+.B 0
+Success.
+.TP
+.B 1
+At least one address could not be located.
+.TP
+.B 2
+Any other error, such as invalid usage or configuration.
+.SH FILES
+.TP
+.I /etc/geowho/geowho.conf
+.TQ
+.I /etc/geowho/providers.d/*.conf
+System configuration.
+.TP
+.I \(ti/.config/geowho/geowho.conf
+.TQ
+.I \(ti/.config/geowho/providers.d/*.conf
+User configuration, which overrides the system one.
+.TP
+.I \(ti/.cache/geowho/cache.json
+Cached locations.
+.PP
+See
+.BR geowho.conf (5).
+.SH ENVIRONMENT
+.TP
+.BR XDG_CONFIG_HOME ", " XDG_CACHE_HOME ", " HOME
+Used to find the user files.
+They are ignored when running as root, which always uses its own home directory.
+.TP
+.B IPINFO_TOKEN
+Token for the
+.B ipinfo\-lite
+provider.
+.TP
+.BR https_proxy ", " no_proxy
+Honoured as described in
+.BR curl (1).
+.SH NOTES
+.SS Privacy
+Unless a local database is configured, public addresses of the connected users
+are sent to a third party.
+IP addresses may be personal data under laws such as the GDPR.
+Use a local database or
+.B \-\-no\-lookup
+to avoid this.
+Private addresses are never sent.
+.SS Accuracy
+Locations derived from IP addresses are estimates.
+VPNs, proxies, and mobile and corporate networks can place a user in the wrong
+city or country.
+Do not use the result as the only basis for access control.
+.SS Limitations
+Only connections in the current network namespace are visible.
+Without
+.BR utmp (5),
+login times need systemd 254 or later, and are shown as
+.B \-
+otherwise.
+.SH EXAMPLES
+.TP
+.B geowho
+Sessions and SSH connections.
+.TP
+.B geowho \-S \-P 22,2222
+SSH connections, with the server listening on two ports.
+.TP
+.B geowho \-d /usr/share/GeoIP/GeoLite2\-City.mmdb
+Sessions and SSH connections, without sending anything to a web service.
+.TP
+.B geowho \-p myapi \-\-no\-cache \-v 8.8.8.8
+Try out a new provider definition.
+.TP
+.B geowho \-j | jq \(aq.ssh[] | select(.location.country != \(dqPT\(dq)\(aq
+SSH peers outside Portugal, including private and unknown ones.
+.SH REPORTING BUGS
+Open an issue at
+.I https://github.com/zectorpt/geowho/issues
+or write to
+.IR josemedeirosdealmeida@gmail.com .
+Hide the addresses of your users before posting any output.
+.SH AUTHOR
+Jos\['e] Medeiros de Almeida <josemedeirosdealmeida@gmail.com>
+.PP
+Source code:
+.I https://github.com/zectorpt/geowho
+.SH COPYRIGHT
+Copyright \(co 2026 Jos\['e] Medeiros de Almeida.
+License MIT.
+.SH SEE ALSO
+.BR who (1),
+.BR w (1),
+.BR loginctl (1),
+.BR ss (8),
+.BR geoipupdate (1),
+.BR geowho.conf (5)

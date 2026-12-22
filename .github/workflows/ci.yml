@@ -1,0 +1,77 @@
+name: ci
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["debian:12", "debian:13", "ubuntu:24.04", "archlinux:latest"]
+    container: ${{ matrix.image }}
+    steps:
+      - run: |
+          if command -v apt-get; then
+            apt-get update
+            apt-get install -y g++ make pkg-config libcurl4-openssl-dev nlohmann-json3-dev libmaxminddb-dev libsystemd-dev python3
+          else
+            pacman -Syu --noconfirm base-devel curl nlohmann-json libmaxminddb python
+          fi
+      - uses: actions/checkout@v4
+      - run: make && make check
+
+  # Builds, tests and installs the .deb, and keeps it as an artifact.
+  deb:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["ubuntu:22.04", "ubuntu:24.04", "ubuntu:26.04"]
+    container: ${{ matrix.image }}
+    steps:
+      - run: |
+          apt-get update
+          apt-get install -y build-essential debhelper pkgconf libcurl4-openssl-dev \
+            nlohmann-json3-dev libmaxminddb-dev libsystemd-dev python3
+      - uses: actions/checkout@v4
+      - run: make deb
+      - run: |
+          apt-get install -y ./debbuild/geowho_*.deb
+          geowho --version
+      - id: name
+        run: echo "name=deb-$(. /etc/os-release; echo $VERSION_ID)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.name.outputs.name }}
+          path: debbuild/geowho*.*
+
+  # Builds, tests and installs the RPM, and keeps it as an artifact.
+  rpm:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: el8, image: "almalinux:8", repo: powertools}
+          - {name: el9, image: "almalinux:9", repo: crb}
+          - {name: el10, image: "almalinux:10", repo: crb}
+          - {name: fedora, image: "fedora:latest"}
+    container: ${{ matrix.image }}
+    steps:
+      - run: |
+          repo="${{ matrix.repo }}"
+          [ -z "$repo" ] || dnf install -y epel-release
+          dnf install -y ${repo:+--enablerepo=$repo} rpm-build gcc-c++ make tar gzip \
+            libcurl-devel systemd-devel json-devel libmaxminddb-devel python3
+      - uses: actions/checkout@v4
+      - run: make rpm
+      - run: |
+          dnf install -y rpmbuild/RPMS/x86_64/geowho-[0-9]*.rpm
+          geowho --version
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rpm-${{ matrix.name }}
+          path: |
+            rpmbuild/RPMS/
+            rpmbuild/SRPMS/

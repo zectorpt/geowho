@@ -1,0 +1,22 @@
+# Maintainer: José Medeiros de Almeida <josemedeirosdealmeida@gmail.com>
+pkgname=geowho
+pkgver=0.2.1
+pkgrel=1
+pkgdesc="Show who is logged on and where they are connecting from"
+arch=(x86_64 aarch64)
+url="https://github.com/zectorpt/geowho"
+license=(MIT)
+depends=(curl libmaxminddb systemd-libs gcc-libs)
+makedepends=(nlohmann-json)
+checkdepends=(python)
+backup=(etc/geowho/geowho.conf)
+source=("$url/releases/download/v$pkgver/$pkgname-$pkgver.tar.gz")
+sha256sums=(SKIP) # updpkgsums
+
+build() { cd "$pkgname-$pkgver"; make SYSTEMD=yes MMDB=yes; }
+check() { cd "$pkgname-$pkgver"; make check SYSTEMD=yes MMDB=yes; }
+package() {
+  cd "$pkgname-$pkgver"
+  make SYSTEMD=yes MMDB=yes DESTDIR="$pkgdir" PREFIX=/usr install
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

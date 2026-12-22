@@ -1,0 +1,27 @@
+Source: geowho
+Section: admin
+Priority: optional
+Maintainer: José Medeiros de Almeida <josemedeirosdealmeida@gmail.com>
+Build-Depends: debhelper-compat (= 13),
+               libcurl4-openssl-dev,
+               libmaxminddb-dev,
+               libsystemd-dev [linux-any],
+               nlohmann-json3-dev,
+               pkgconf,
+               python3 <!nocheck>
+Standards-Version: 4.7.0
+Homepage: https://github.com/zectorpt/geowho
+Rules-Requires-Root: no
+
+Package: geowho
+Architecture: linux-any
+Depends: ${misc:Depends}, ${shlibs:Depends}
+Suggests: geoipupdate
+Description: show who is logged on and where they are connecting from
+ geowho lists login sessions, like who(1), and established SSH connections,
+ adding the approximate location, ISP and autonomous system of each remote
+ address.
+ .
+ Locations come from a local MaxMind DB file, without sending anything out, or
+ from a web service. Any service that answers in JSON can be added through a
+ configuration file.
