@@ -1,9 +1,10 @@
 Name:           geowho
 Version:        0.2.1
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Show who is logged on and where they are connecting from
 
-License:        MIT
+# geowho is MIT. The header-only json library compiled into it is MIT AND CC0-1.0.
+License:        MIT AND CC0-1.0
 URL:            https://github.com/zectorpt/geowho
 Source0:        %{url}/releases/download/v%{version}/%{name}-%{version}.tar.gz
 
@@ -51,5 +52,8 @@ make check SYSTEMD=yes MMDB=yes
 %config(noreplace) %{_sysconfdir}/geowho/geowho.conf
 
 %changelog
+* Wed Dec 23 2026 José Medeiros de Almeida <josemedeirosdealmeida@gmail.com> - 0.2.1-2
+- License tag covers the header-only json library
+
 * Tue Dec 22 2026 José Medeiros de Almeida <josemedeirosdealmeida@gmail.com> - 0.2.1-1
 - First package
